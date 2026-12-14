@@ -8,7 +8,7 @@
  * Stationery desk: white paper on a lilac desk, indigo ink, marigold buttons
  * that press down like physical keys. Each list gets one of four paper tabs.
  */
-@theme inline {
+@theme inline static {
   --font-sans: 'Nunito Sans Variable', system-ui, sans-serif;
   --font-heading: 'Bricolage Grotesque Variable', system-ui, sans-serif;
 
