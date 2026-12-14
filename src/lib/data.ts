@@ -60,8 +60,12 @@ export function useItems(uid: string, listId: string, enabled = true) {
   })
 }
 
-/** Applies a change to the cache at once, and rolls it back if the server refuses it. */
-function useOptimistic<Item, Vars>(options: {
+/**
+ * Applies a change to the cache at once, and undoes just that change if the server refuses it.
+ * Writes run one at a time in the order they were made, so an item is never ticked, deleted or
+ * added before the write that creates it (or its list) has landed.
+ */
+function useOptimistic<Item extends { id: string }, Vars extends { id: string }>(options: {
   key: QueryKey
   write: (vars: Vars) => Promise<void>
   apply: (current: Item[], vars: Vars) => Item[]
@@ -71,35 +75,64 @@ function useOptimistic<Item, Vars>(options: {
   const client = useQueryClient()
   return useMutation({
     mutationKey: options.key,
+    scope: { id: 'writes' },
     mutationFn: options.write,
     onMutate: async (vars: Vars) => {
       await client.cancelQueries({ queryKey: options.key })
-      const previous = client.getQueryData<Item[]>(options.key)
-      client.setQueryData<Item[]>(options.key, (current) => options.apply(current ?? [], vars))
-      return { previous }
+      const current = client.getQueryData<Item[]>(options.key) ?? []
+      const index = current.findIndex((item) => item.id === vars.id)
+      client.setQueryData<Item[]>(options.key, options.apply(current, vars))
+      return { before: current[index], index }
     },
     onSuccess: () => {
       if (options.success) toast.success(options.success)
     },
-    onError: (_error, _vars, context) => {
-      client.setQueryData(options.key, context?.previous)
+    onError: (_error, vars, context) => {
+      client.setQueryData<Item[]>(
+        options.key,
+        (current) => current && undo(current, vars, context?.before, context?.index ?? 0),
+      )
       toast.error(options.failure)
     },
     onSettled: () => {
       // Refetch only after the last in-flight change, so rows don't flicker back.
       if (client.isMutating({ mutationKey: options.key }) === 1) {
-        return client.invalidateQueries({ queryKey: options.key })
+        // Not awaited: the next queued write shouldn't wait for a read.
+        void client.invalidateQueries({ queryKey: options.key })
       }
     },
   })
 }
 
+/** Reverses one change without touching other changes that are still in flight. */
+function undo<Item extends { id: string }>(
+  current: Item[],
+  vars: { id: string },
+  before: Item | undefined,
+  index: number,
+): Item[] {
+  // It didn't exist before: a failed create.
+  if (!before) return current.filter((item) => item.id !== vars.id)
+  // It's gone now: a failed delete.
+  if (!current.some((item) => item.id === vars.id)) return current.toSpliced(index, 0, before)
+  // A failed edit: restore only the fields that edit set.
+  const fields = Object.fromEntries(
+    Object.keys(vars).map((field) => [field, before[field as keyof Item]]),
+  )
+  return current.map((item) => (item.id === vars.id ? { ...item, ...fields } : item))
+}
+
 export function useCreateList(uid: string) {
+  const client = useQueryClient()
   return useOptimistic<TodoList, { id: string; name: string }>({
     key: listsKey(uid),
     write: ({ id, name }) =>
       setDoc(doc(listsRef(uid), id), { name, createdAt: serverTimestamp() }),
-    apply: (lists, { id, name }) => [{ id, name, createdAt: Date.now() }, ...lists],
+    apply: (lists, { id, name }) => {
+      // A new list is known to be empty, so items can be added without waiting for a read.
+      client.setQueryData<TodoItem[]>(itemsKey(uid, id), [])
+      return [{ id, name, createdAt: Date.now() }, ...lists]
+    },
     failure: 'Couldn’t create the list. Try again.',
   })
 }
@@ -117,14 +150,15 @@ export function useDeleteList(uid: string) {
   return useOptimistic<TodoList, { id: string }>({
     key: listsKey(uid),
     write: async ({ id }) => {
-      // Firestore doesn't cascade: remove the items first, then the list itself.
+      // Firestore doesn't cascade. The list goes in the same batch as its last items, so a
+      // failure can't leave behind a list that has been emptied.
       const { docs } = await getDocs(itemsRef(uid, id))
-      for (let start = 0; start < docs.length; start += 500) {
+      const refs = [...docs.map((item) => item.ref), doc(listsRef(uid), id)]
+      for (let start = 0; start < refs.length; start += 500) {
         const batch = writeBatch(db)
-        for (const item of docs.slice(start, start + 500)) batch.delete(item.ref)
+        for (const ref of refs.slice(start, start + 500)) batch.delete(ref)
         await batch.commit()
       }
-      await deleteDoc(doc(listsRef(uid), id))
     },
     apply: (lists, { id }) => lists.filter((l) => l.id !== id),
     failure: 'Couldn’t delete the list. Try again.',

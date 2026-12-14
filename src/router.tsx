@@ -16,7 +16,11 @@ import { ListPage } from '@/pages/list-page'
 import { ListsPage } from '@/pages/lists-page'
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 15_000, retry: 1 } },
+  // 'always': while offline, fail and say so rather than silently holding changes in memory.
+  defaultOptions: {
+    queries: { staleTime: 15_000, retry: 1, networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
 })
 
 function Message({ title, body }: { title: string; body: string }) {

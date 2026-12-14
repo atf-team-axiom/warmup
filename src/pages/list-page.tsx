@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { ArrowLeftIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ListMenu } from '@/components/list-menu'
 import { LoadError } from '@/components/load-error'
 import { StruckText } from '@/components/struck-text'
@@ -35,6 +35,13 @@ function ListView({ uid, listId }: { uid: string; listId: string }) {
   const lists = useLists(uid)
   const list = lists.data?.find((l) => l.id === listId)
   const items = useItems(uid, listId, Boolean(list))
+  // A cached set of lists may predate this one (made on another device): look again, once.
+  const [rechecked, setRechecked] = useState(false)
+  const missing = lists.isSuccess && !list
+  const { refetch } = lists
+  useEffect(() => {
+    if (missing && !rechecked) void refetch().finally(() => setRechecked(true))
+  }, [missing, rechecked, refetch])
 
   const back = (
     <Button asChild variant="ghost" className="-ml-3">
@@ -50,7 +57,7 @@ function ListView({ uid, listId }: { uid: string; listId: string }) {
       <main className="mx-auto max-w-2xl">
         {back}
         <div className="mt-4">
-          {lists.isFetching ? (
+          {lists.isPending || lists.isFetching || (missing && !rechecked) ? (
             <Skeleton className="h-64 rounded-2xl bg-card" />
           ) : lists.isError ? (
             <LoadError what="this list" onRetry={() => lists.refetch()} />
