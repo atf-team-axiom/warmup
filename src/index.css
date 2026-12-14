@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/nunito-sans";
 
 /*
@@ -10,7 +10,7 @@
  */
 @theme inline static {
   --font-sans: 'Nunito Sans Variable', system-ui, sans-serif;
-  --font-heading: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-heading: 'DM Sans Variable', system-ui, sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
