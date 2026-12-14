@@ -33,9 +33,11 @@ const LISTS = [
 
 const { auth, db } = connect('seed')
 
-const { user } = await signInWithEmailAndPassword(auth, EMAIL, PASSWORD).catch(() =>
-  createUserWithEmailAndPassword(auth, EMAIL, PASSWORD),
-)
+const { user } = await signInWithEmailAndPassword(auth, EMAIL, PASSWORD).catch((error) => {
+  // Only a missing account is worth creating; anything else should be reported as it is.
+  if (!['auth/invalid-credential', 'auth/user-not-found'].includes(error.code)) throw error
+  return createUserWithEmailAndPassword(auth, EMAIL, PASSWORD)
+})
 const lists = collection(db, 'users', user.uid, 'lists')
 
 for (const list of (await getDocs(lists)).docs) {
