@@ -1,0 +1,51 @@
+rules_version = '2';
+
+// Everything lives under users/{uid}. A signed-in user can reach their own
+// subtree and nothing else; anything not matched here is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function isText(value, max) {
+        return value is string && value.size() <= max && value.trim().size() > 0;
+      }
+
+      match /lists/{listId} {
+        function isValidList() {
+          let data = request.resource.data;
+          return data.keys().hasOnly(['name', 'createdAt'])
+            && data.keys().hasAll(['name', 'createdAt'])
+            && isText(data.name, 60);
+        }
+
+        allow read, delete: if isOwner();
+        allow create: if isOwner() && isValidList()
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner() && isValidList()
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        match /items/{itemId} {
+          function isValidItem() {
+            let data = request.resource.data;
+            return data.keys().hasOnly(['text', 'done', 'createdAt'])
+              && data.keys().hasAll(['text', 'done', 'createdAt'])
+              && isText(data.text, 200)
+              && data.done is bool;
+          }
+
+          allow read, delete: if isOwner();
+          // No items under a list that does not exist (e.g. deleted elsewhere).
+          allow create: if isOwner() && isValidItem()
+            && request.resource.data.createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(uid)/lists/$(listId));
+          allow update: if isOwner() && isValidItem()
+            && request.resource.data.createdAt == resource.data.createdAt;
+        }
+      }
+    }
+  }
+}
