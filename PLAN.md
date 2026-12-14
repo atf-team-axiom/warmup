@@ -1,6 +1,6 @@
 # Warm Up Exercise: To-Do List Web App — Build Plan
 
-Source brief: "Warm Up Exercise Brief: To-Do List Web App" (Dec 9, 2026). Deliverables: live HTTPS URL, repo link, README, test account (with a mix of done/open items). Stretch goals are OUT OF SCOPE for now.
+Source brief: [docs/brief.pdf](docs/brief.pdf) ("Warm Up Exercise Brief: To-Do List Web App", Dec 9, 2026). Read it first; it is the source of truth if this plan disagrees. Deliverables: live HTTPS URL, repo link, README, test account (with a mix of done/open items). Stretch goals are OUT OF SCOPE for now.
 
 ## Decisions made
 - Stack: Vite + React + TypeScript SPA, TanStack Router (route guards), TanStack Query (data), Firebase Auth (email + password) + Firestore, shadcn/ui + Tailwind v4. Zustand only if genuinely needed.
