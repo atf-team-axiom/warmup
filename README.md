@@ -2,6 +2,8 @@
 
 A to-do list web app with user accounts, built for the Warm Up Exercise ([brief](docs/brief.pdf), [plan](PLAN.md)).
 
+**Live app: https://tickoff-self.vercel.app**
+
 ## Test account
 
 | Email | Password |
