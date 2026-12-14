@@ -4,6 +4,8 @@ A to-do list web app with user accounts, built for the Warm Up Exercise ([brief]
 
 **Live app: https://tickoff-self.vercel.app**
 
+**Source code: https://github.com/atf-team-axiom/warmup**
+
 ## Test account
 
 | Email | Password |
